@@ -28,12 +28,6 @@ TOKEN_FILE = os.path.join(REPO, "token.txt")
 CAP = os.path.join(REPO, "bot_data", "capture")
 DEVICE_FILE = os.path.join(CAP, "mac_device.json")
 
-_lines = sys.stdin.read().splitlines()
-if len(_lines) < 2:
-    sys.exit("أدخل سطرين عبر stdin: الإيميل ثم كلمة السر.")
-EMAIL, PASSWORD = _lines[0].strip(), _lines[1]
-
-
 def _mp(fields):
     b = uuid.uuid4().hex
     body = b"".join(
@@ -96,7 +90,7 @@ def telegram(text):
         pass
 
 
-def main():
+def main(email, password):
     os.makedirs(CAP, exist_ok=True)
     try:
         device = json.load(open(DEVICE_FILE))
@@ -106,7 +100,7 @@ def main():
 
     def do_login():
         return call("/api/Accounts/Login", fields={
-            "Email": EMAIL, "Password": PASSWORD,
+            "Email": email, "Password": password,
             "DeviceId": device["id"], "DeviceName": device["name"], "Platform": "web"})
 
     st, body = do_login()
@@ -155,4 +149,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    _lines = sys.stdin.read().splitlines()
+    if len(_lines) < 2:
+        sys.exit("أدخل سطرين عبر stdin: الإيميل ثم كلمة السر.")
+    main(_lines[0].strip(), _lines[1])
