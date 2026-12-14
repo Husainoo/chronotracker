@@ -50,6 +50,51 @@ def _send(text: str) -> bool:
     return ok
 
 
+def _token_exp():
+    import base64
+    try:
+        t = open(os.path.join(BASE_DIR, "token.txt"), encoding="utf-8").read().strip()
+        p = t.split(".")[1]
+        return json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4))).get("exp")
+    except Exception:
+        return None
+
+
+def warn_if_token_near_expiry(days: int = 10) -> bool:
+    """تنبيه استباقي لمّا يقرب انتهاء التوكن (مرة في اليوم). يُستدعى من التحديث اليومي.
+    لا علاقة له بالرفض الفعلي — هذا تذكير مبكّر حتى يُجدَّد قبل أن يتعطّل شيء."""
+    import time
+    try:
+        exp = _token_exp()
+        if not exp:
+            return False
+        left = (exp - time.time()) / 86400.0
+        if left > days:
+            return False
+        today = datetime.now().strftime("%Y-%m-%d")
+        warn_state = os.path.join(BASE_DIR, "bot_data", "token_warn_state.json")
+        try:
+            with open(warn_state, encoding="utf-8") as f:
+                st = json.load(f)
+                if st.get("last") == today and st.get("exp") == exp:
+                    return False
+        except (OSError, ValueError):
+            pass
+        until = time.strftime("%Y-%m-%d", time.localtime(exp))
+        d = max(0, int(left))
+        msg = (f"⏳ ChronoTracker: توكن المزادات ينتهي خلال {d} يوم تقريباً (حتى {until}).\n"
+               "لتجديده: شغّل tools/renew_token_login.py أو خلّني أجدّده. "
+               "لو انتهى والسيرفر رفضه، بيوصلك تنبيه ثاني والتحديث يكمل أول ما يتجدد.")
+        if not _send(msg):
+            return False
+        os.makedirs(os.path.dirname(warn_state), exist_ok=True)
+        with open(warn_state, "w", encoding="utf-8") as f:
+            json.dump({"last": today, "exp": exp}, f, ensure_ascii=False)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def alert_token_rejected(source: str = "") -> bool:
     """يرسل التنبيه مرة واحدة في اليوم. يرجّع True لو أُرسل الآن."""
     try:
