@@ -81,6 +81,15 @@ def notify(title, message):
     except Exception:
         pass
 
+
+def alert_token_rejected():
+    """تنبيه تلقرام (مرة باليوم) لمّا السيرفر يرفض التوكن — صامت لو فشل."""
+    try:
+        from token_alert import alert_token_rejected as _alert
+        _alert("rolex")
+    except Exception:
+        pass
+
 def load_token():
     if not os.path.exists(TOKEN_FILE):
         sys.exit(f"⚠️  ما لقيت {TOKEN_FILE}. حط التوكن فيه (سطر واحد، بدون Bearer).")
@@ -301,6 +310,7 @@ def main():
             try:
                 items = auctions_page(page, headers)
             except TokenExpired:
+                alert_token_rejected()
                 notify("ChronoTracker — تنبيه", "التوكن منتهي. جدّده من Proxyman وأعد التشغيل.")
                 sys.exit("⛔ التوكن منتهي. جدّده من Proxyman، حدّث token.txt، وأعد التشغيل.")
             if not items:
@@ -373,6 +383,7 @@ def main():
                 w(f"[{i:>3}/{len(to_fetch)}] {title} ✓")
             except TokenExpired:
                 w("\n⛔ التوكن منتهي. جدّده وأعد التشغيل — يكمل من نفس المكان.")
+                alert_token_rejected()
                 notify("ChronoTracker — تنبيه", "التوكن منتهي أثناء التحديث. جدّده وأعد التشغيل.")
                 log.close(); sys.exit(1)
             except Exception as e:
